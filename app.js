@@ -13,7 +13,7 @@ function escapeHtml(value) {
     .replaceAll("&", "&")
     .replaceAll("<", "<")
     .replaceAll(">", ">")
-    .replaceAll('"', """);
+    .replaceAll('"', '"');
 }
 
 function formatTripItem(trip, fallbackSummary) {
