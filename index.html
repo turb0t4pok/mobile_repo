@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KVITOK Mobile — Куды едзем?</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="phone-frame">
+      <header class="top-bar">
+        <span class="brand-badge">KVITOK</span>
+        <span class="screen-tag">Поиск рейса</span>
+      </header>
+
+      <main class="content">
+        <h1 class="title">Куды едзем?</h1>
+
+        <form id="search-form" class="search-card">
+          <div class="field">
+            <label for="from-city">Откуда</label>
+            <input id="from-city" name="from" type="text" value="Мінск" required />
+          </div>
+
+          <button type="button" id="swap-btn" class="swap-btn" aria-label="Поменять направления">
+            ⇅ Сменить направление
+          </button>
+
+          <div class="field">
+            <label for="to-city">Куда</label>
+            <input id="to-city" name="to" type="text" value="Віцебск" required />
+          </div>
+
+          <div class="meta-row">
+            <div class="field compact">
+              <label for="trip-date">Дата</label>
+              <input id="trip-date" name="date" type="date" value="2026-12-08" />
+            </div>
+            <div class="field compact">
+              <label for="passengers">Пассажиры</label>
+              <select id="passengers" name="passengers">
+                <option value="1" selected>1 пассажир</option>
+                <option value="2">2 пассажира</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="primary-btn">Знайсці рэйс</button>
+        </form>
+
+        <section id="results" class="results" aria-live="polite"></section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
