@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="KVITOK">
+  <rect width="64" height="64" rx="14" fill="#0b1020"/>
+  <path d="M12 22a4 4 0 0 1 4-4h32a4 4 0 0 1 4-4v6a4 4 0 0 0 0 8v6a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4v-6a4 4 0 0 0 0-8z" fill="#ffcf3f"/>
+  <path d="M24 23v18M24 32l10-9M24 32l10 9" fill="none" stroke="#0b1020" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="44" cy="32" r="2.5" fill="#0b1020"/>
+</svg>

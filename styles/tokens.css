@@ -1,0 +1,103 @@
+:root {
+  color-scheme: light;
+  --font: "Segoe UI", "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "Cascadia Code", Consolas, monospace;
+  --bg: #f6f3ea;
+  --bg-soft: #ece5d4;
+  --surface: #fffdf8;
+  --surface-2: #f7f1e3;
+  --surface-3: #eee5d2;
+  --text: #101a2e;
+  --text-soft: #29344c;
+  --muted: #5f6b82;
+  --line: #e2d9c6;
+  --line-strong: #cfc2a8;
+  --accent: #ffcf3f;
+  --accent-strong: #f0b400;
+  --accent-soft: #fff0b8;
+  --accent-ink: #15171f;
+  --navy: #0b1020;
+  --navy-2: #14203c;
+  --on-navy: #f7f4ec;
+  --on-navy-muted: #aab6d1;
+  --success: #12724a;
+  --success-bg: #e4f6ec;
+  --success-line: #b9e6cc;
+  --danger: #bb3441;
+  --danger-bg: #fcebed;
+  --danger-line: #f3c2c8;
+  --warning: #7c5200;
+  --warning-bg: #fff3cf;
+  --warning-line: #f0d99a;
+  --info: #1b4bc0;
+  --info-bg: #e9efff;
+  --info-line: #c3d1f7;
+  --focus: #1b4bc0;
+  --shadow-sm: 0 6px 18px rgba(16, 26, 46, 0.07);
+  --shadow-md: 0 18px 40px rgba(16, 26, 46, 0.12);
+  --radius: 16px;
+  --radius-lg: 22px;
+  --app-max: 520px;
+  --header-h: 62px;
+  --tab-h: 66px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #070c19;
+  --bg-soft: #0b1224;
+  --surface: #10182e;
+  --surface-2: #15203a;
+  --surface-3: #1b2846;
+  --text: #f5f2e9;
+  --text-soft: #dbe2f2;
+  --muted: #9aa7c3;
+  --line: #253255;
+  --line-strong: #33436c;
+  --accent-soft: #3a3012;
+  --success: #4fdd9a;
+  --success-bg: #10291f;
+  --success-line: #1d4a38;
+  --danger: #ff8d96;
+  --danger-bg: #2c1219;
+  --danger-line: #4c2029;
+  --warning: #ffd57a;
+  --warning-bg: #2b2410;
+  --warning-line: #4b3d1a;
+  --info: #9bbcff;
+  --info-bg: #111f3f;
+  --info-line: #233a6b;
+  --focus: #ffcf3f;
+  --shadow-sm: 0 8px 22px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 20px 46px rgba(0, 0, 0, 0.42);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #070c19;
+    --bg-soft: #0b1224;
+    --surface: #10182e;
+    --surface-2: #15203a;
+    --surface-3: #1b2846;
+    --text: #f5f2e9;
+    --text-soft: #dbe2f2;
+    --muted: #9aa7c3;
+    --line: #253255;
+    --line-strong: #33436c;
+    --accent-soft: #3a3012;
+    --success: #4fdd9a;
+    --success-bg: #10291f;
+    --success-line: #1d4a38;
+    --danger: #ff8d96;
+    --danger-bg: #2c1219;
+    --danger-line: #4c2029;
+    --warning: #ffd57a;
+    --warning-bg: #2b2410;
+    --warning-line: #4b3d1a;
+    --info: #9bbcff;
+    --info-bg: #111f3f;
+    --info-line: #233a6b;
+    --focus: #ffcf3f;
+  }
+}

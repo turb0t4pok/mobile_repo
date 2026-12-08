@@ -1,0 +1,23 @@
+{
+  "name": "KVITOK — билеты на автобус",
+  "short_name": "KVITOK",
+  "description": "Поиск рейсов, выбор места, оплата и QR-билет на автобус. Работает офлайн.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "categories": ["travel", "navigation", "shopping"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Найти рейс", "short_name": "Поиск", "url": "./#/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Мои билеты", "short_name": "Билеты", "url": "./#/tickets", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
