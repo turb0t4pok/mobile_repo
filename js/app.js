@@ -223,8 +223,8 @@ async function renderHome(navId) {
     </div>
 
     <picture class="home-picture">
-      <source type="image/avif" srcset="./images/hero-480.avif 480w" />
-      <source type="image/webp" srcset="./images/hero-480.webp 480w" />
+      <source type="image/avif" srcset="./images/hero-480.avif 480w" sizes="100vw" />
+      <source type="image/webp" srcset="./images/hero-480.webp 480w" sizes="100vw" />
       <img src="./images/hero-480.png" width="480" height="300" loading="lazy" decoding="async" alt="Электронный билет KVITOK и карта маршрута" />
     </picture>
 
