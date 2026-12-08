@@ -1,6 +1,6 @@
 import * as api from "./api.js";
 import { DEMO_TRIPS, demoSeats } from "./demo.js";
-import { cacheGet, cacheSet, normalizeCity } from "./utils.js";
+import { cacheGet, cacheSet, isPast, normalizeCity } from "./utils.js";
 
 function filterDemo({ from, to, maxPrice }) {
   return DEMO_TRIPS.filter((trip) => {
@@ -14,6 +14,14 @@ function filterDemo({ from, to, maxPrice }) {
 export async function loadTrips(params = {}) {
   try {
     const items = await api.getTrips(params);
+    const upcoming = items.filter((trip) => trip.status !== "cancelled" && !isPast(trip.departure));
+    if (items.length && !upcoming.length) {
+      const demo = filterDemo(params);
+      if (demo.length) {
+        cacheSet("trips", demo);
+        return { items: demo, offline: false, demo: true };
+      }
+    }
     cacheSet("trips", items);
     return { items, offline: false };
   } catch (error) {
