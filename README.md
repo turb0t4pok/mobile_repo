@@ -62,4 +62,4 @@ manifest.webmanifest
 tests/
 ```
 
-Скриншоты: `../docs/screenshots/mobile-*.png`
+Скриншоты: `../docs/screenshots/mobile-*.png`.
