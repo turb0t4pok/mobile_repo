@@ -4,7 +4,7 @@ import {
   createLocalSession, createLocalTicket, getLocalTickets, isFallbackError, isLocalTicket, isLocalToken, isNetworkError,
   localRefundQuote, mergeLocalTickets, refundLocalTicket
 } from "./local.js";
-import { clearAiConfig, getAiConfig, isAiEnabled, runAiAssistant, saveAiConfig } from "./ai.js";
+import { AI_PRESETS, clearAiConfig, getAiConfig, isAiEnabled, runAiAssistant, saveAiConfig, suggestAiModel, testAiConnection } from "./ai.js";
 import {
   KEYS, addDaysKey, cacheGet, cacheSet, dateKey, escapeHtml, formatDate, formatDateShort,
   formatDuration, formatPrice, formatTime, initials, isPast, plural, readStorage, statusLabel,
@@ -931,12 +931,17 @@ async function renderAssistant(navId) {
       <details class="ai-config">
         <summary>${icon("settings", 14)} ${aiEnabled ? "Настройки AI" : "Подключить AI-модель"}</summary>
         <form id="ai-config-form" class="ai-config__form">
-          <div class="field"><label for="ai-url">API URL (OpenAI-совместимый)</label><input class="input" id="ai-url" autocomplete="off" value="${escapeHtml(ai.apiUrl)}" placeholder="https://api.openai.com/v1" /></div>
-          <div class="field"><label for="ai-model">Модель</label><input class="input" id="ai-model" autocomplete="off" value="${escapeHtml(ai.model)}" placeholder="gpt-4o-mini" /></div>
+          <div class="ai-presets" role="group" aria-label="Быстрый выбор провайдера">
+            ${AI_PRESETS.map((preset) => `<button type="button" class="chip${ai.apiUrl === preset.apiUrl && ai.model === preset.model ? " is-active" : ""}" data-ai-preset data-url="${escapeHtml(preset.apiUrl)}" data-model="${escapeHtml(preset.model)}">${escapeHtml(preset.label)}</button>`).join("")}
+          </div>
+          <div class="field"><label for="ai-url">API URL (OpenAI-совместимый)</label><input class="input" id="ai-url" autocomplete="off" value="${escapeHtml(ai.apiUrl)}" placeholder="https://api.deepseek.com" /></div>
+          <div class="field"><label for="ai-model">Модель</label><input class="input" id="ai-model" autocomplete="off" value="${escapeHtml(ai.model)}" placeholder="deepseek-chat" /></div>
           <div class="field"><label for="ai-key">API-ключ</label><input class="input" id="ai-key" type="password" autocomplete="off" value="${escapeHtml(ai.apiKey)}" placeholder="sk-..." /></div>
-          <p class="field__hint">OpenAI, OpenRouter, Ollama или другой совместимый endpoint. Ключ хранится только на устройстве. Без API-ключа помощник работает на встроенных правилах.</p>
+          <p class="field__hint">DeepSeek: URL <code>https://api.deepseek.com</code>, модель <code>deepseek-chat</code> (reasoner не поддерживает функции). Также подойдут OpenAI, OpenRouter, Ollama и другие совместимые endpoint. Ключ хранится только на устройстве.</p>
+          <p class="ai-config__status" id="ai-status" role="status" hidden></p>
           <div class="actions">
             <button type="submit" class="btn btn--primary btn--sm">Сохранить</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="ai-test">Проверить подключение</button>
             ${aiEnabled ? `<button type="button" class="btn btn--ghost btn--sm" id="ai-clear">Отключить AI</button>` : ""}
           </div>
         </form>
@@ -971,8 +976,61 @@ async function renderAssistant(navId) {
       apiKey: document.getElementById("ai-key")?.value ?? ""
     });
     const enabled = isAiEnabled(cfg);
-    toast(enabled ? "AI-модель подключена" : "Укажите API URL или ключ", enabled ? "success" : "warning");
+    toast(enabled ? `AI подключён: ${cfg.model}` : "Укажите API URL модели", enabled ? "success" : "warning");
     renderAssistant(navId);
+  });
+  const aiStatusEl = document.getElementById("ai-status");
+  const showAiStatus = (tone, text) => {
+    if (!aiStatusEl) return;
+    aiStatusEl.hidden = !text;
+    aiStatusEl.textContent = text || "";
+    aiStatusEl.className = `ai-config__status${text ? ` ai-config__status--${tone}` : ""}`;
+  };
+  const aiUrlInput = document.getElementById("ai-url");
+  const aiModelInput = document.getElementById("ai-model");
+  document.querySelectorAll("[data-ai-preset]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (aiUrlInput) aiUrlInput.value = button.dataset.url ?? "";
+      if (aiModelInput) aiModelInput.value = button.dataset.model ?? "";
+      document.querySelectorAll("[data-ai-preset]").forEach((node) => node.classList.remove("is-active"));
+      button.classList.add("is-active");
+      showAiStatus("", "");
+    });
+  });
+  aiUrlInput?.addEventListener("change", () => {
+    if (!aiModelInput) return;
+    const suggested = suggestAiModel(aiUrlInput.value, aiModelInput.value);
+    if (suggested !== aiModelInput.value) aiModelInput.value = suggested;
+  });
+  aiModelInput?.addEventListener("change", () => {
+    const suggested = suggestAiModel(aiUrlInput?.value ?? "", aiModelInput.value);
+    if (suggested !== aiModelInput.value) aiModelInput.value = suggested;
+  });
+  document.getElementById("ai-test")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    const label = button.textContent;
+    button.textContent = "Проверяю…";
+    showAiStatus("testing", "Проверяю подключение…");
+    try {
+      const result = await testAiConnection({
+        apiUrl: aiUrlInput?.value ?? "",
+        model: aiModelInput?.value ?? "",
+        apiKey: document.getElementById("ai-key")?.value ?? ""
+      });
+      if (result.config) {
+        if (aiUrlInput) aiUrlInput.value = result.config.apiUrl;
+        if (aiModelInput) aiModelInput.value = result.config.model;
+        const keyInput = document.getElementById("ai-key");
+        if (keyInput) keyInput.value = result.config.apiKey;
+      }
+      showAiStatus("ok", `Подключение работает: ${result.model}${result.reply ? ` · ответ модели: ${result.reply}` : ""}`);
+    } catch (error) {
+      showAiStatus("error", `Ошибка подключения: ${error.message}`);
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
   });
   document.getElementById("ai-clear")?.addEventListener("click", () => {
     clearAiConfig();

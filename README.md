@@ -37,8 +37,10 @@ python -m http.server 5174
   (`kvitok.mobile.localTickets`), а вход создаёт локальную демо-сессию (`local-…`).
 - AI-помощник подключается к OpenAI-совместимой LLM (function calling по рейсам,
   местам, билетам и возврату); URL, модель и ключ задаются в чате выше и хранятся
-  только на устройстве (`kvitok.mobile.aiConfig`). Без ключа или при ошибке LLM
-  отвечает встроенный движок на правилах.
+  только на устройстве (`kvitok.mobile.aiConfig`). Есть пресеты провайдеров
+  (DeepSeek, OpenAI, OpenRouter, Ollama) и кнопка «Проверить подключение». Для
+  DeepSeek: URL `https://api.deepseek.com`, модель `deepseek-chat`. Без ключа или
+  при ошибке LLM отвечает встроенный движок на правилах.
 - Service worker версионирует кэш, отдаёт статику network-first с офлайн-фолбэком
   и обновляет старые открытые вкладки при выходе новой версии.
 - Тёмная тема, `prefers-reduced-motion`, автономная работа.
@@ -48,7 +50,7 @@ python -m http.server 5174
 
 ```bash
 npm run lint   # node --check + node --test
-npm test       # 10 тестов
+npm test       # 12 тестов
 ```
 
 Lighthouse mobile: Performance 92, Accessibility 100, Best Practices 100, SEO 100.

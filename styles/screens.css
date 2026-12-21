@@ -1005,6 +1005,49 @@
   font-size: 0.78rem;
 }
 
+.ai-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-presets .chip {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 0.72rem;
+}
+
+.ai-config__form code {
+  font-size: 0.68rem;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: var(--surface);
+}
+
+.ai-config__status {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ai-config__status--testing {
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.ai-config__status--ok {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.ai-config__status--error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
 /* ===== Profile ===== */
 .profile-head {
   display: flex;

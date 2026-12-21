@@ -1,5 +1,5 @@
 /* KVITOK mobile PWA service worker. */
-const VERSION = "kvitok-mobile-v1.1.0";
+const VERSION = "kvitok-mobile-v1.2.0";
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 const CORE = [
