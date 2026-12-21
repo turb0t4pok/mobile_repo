@@ -6,8 +6,8 @@
   "description": "KVITOK mobile PWA: поиск рейсов, выбор места, QR-билет офлайн",
   "scripts": {
     "dev": "python -m http.server 5174",
-    "lint": "node --check js/app.js && node --check js/api.js && node --check js/data.js && node --check js/utils.js && node --check js/views.js && node --check js/assistant.js && node --test tests/utils.test.js tests/assistant.test.js",
-    "test": "node --test tests/utils.test.js tests/assistant.test.js",
+    "lint": "node --check js/app.js && node --check js/api.js && node --check js/data.js && node --check js/utils.js && node --check js/views.js && node --check js/assistant.js && node --check js/ai.js && node --check js/local.js && node --check sw.js && node --test tests/utils.test.js tests/assistant.test.js tests/ai.test.js",
+    "test": "node --test tests/utils.test.js tests/assistant.test.js tests/ai.test.js",
     "build": "echo \"KVITOK mobile PWA bundle ready (static files)\""
   }
 }

@@ -148,6 +148,7 @@ const KEYS = {
   booking: "kvitok.mobile.booking",
   chat: "kvitok.mobile.chat",
   localTickets: "kvitok.mobile.localTickets",
+  aiConfig: "kvitok.mobile.aiConfig",
   cache: (name) => `kvitok.mobile.cache.${name}`
 };
 

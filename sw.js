@@ -1,5 +1,5 @@
 /* KVITOK mobile PWA service worker. */
-const VERSION = "kvitok-mobile-v1.0.0";
+const VERSION = "kvitok-mobile-v1.1.0";
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 const CORE = [
@@ -17,6 +17,8 @@ const CORE = [
   "./js/api.js",
   "./js/data.js",
   "./js/demo.js",
+  "./js/local.js",
+  "./js/ai.js",
   "./js/utils.js",
   "./js/views.js",
   "./js/assistant.js",
@@ -30,10 +32,16 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => !key.startsWith(VERSION)).map((key) => caches.delete(key))))
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const stale = keys.filter((key) => key.startsWith("kvitok-mobile-") && !key.startsWith(VERSION));
+    await Promise.all(stale.map((key) => caches.delete(key)));
+    await self.clients.claim();
+    if (stale.length) {
+      const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      await Promise.all(clients.map((client) => client.navigate(client.url).catch(() => null)));
+    }
+  })());
 });
 
 function isApi(url) {
@@ -84,13 +92,19 @@ self.addEventListener("fetch", (event) => {
 
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(SHELL).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      }))
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(SHELL).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cache = await caches.open(SHELL);
+          const cached = await cache.match(request);
+          return cached || new Response("", { status: 503, statusText: "Offline" });
+        })
     );
   }
 });

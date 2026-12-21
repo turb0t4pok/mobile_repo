@@ -1,9 +1,10 @@
 import * as api from "./api.js";
 import { loadSeats, loadTickets, loadTrips, findTrip } from "./data.js";
 import {
-  createLocalSession, createLocalTicket, isFallbackError, isLocalTicket, isLocalToken, isNetworkError,
+  createLocalSession, createLocalTicket, getLocalTickets, isFallbackError, isLocalTicket, isLocalToken, isNetworkError,
   localRefundQuote, mergeLocalTickets, refundLocalTicket
 } from "./local.js";
+import { clearAiConfig, getAiConfig, isAiEnabled, runAiAssistant, saveAiConfig } from "./ai.js";
 import {
   KEYS, addDaysKey, cacheGet, cacheSet, dateKey, escapeHtml, formatDate, formatDateShort,
   formatDuration, formatPrice, formatTime, initials, isPast, plural, readStorage, statusLabel,
@@ -918,13 +919,28 @@ async function renderAssistant(navId) {
   if (!state.messages.length) {
     state.messages = [{ id: Date.now(), role: "bot", text: "Привет! Я AI-помощник KVITOK. Найду рейс, покажу свободные места, рассчитаю возврат и открою ваши билеты. С чего начнём?" }];
   }
+  const ai = getAiConfig();
+  const aiEnabled = isAiEnabled(ai);
   setScreen(`
     <div class="chat-screen">
       <div class="chat-top">
         <span class="chat-top__avatar">${icon("sparkles", 18)}</span>
-        <div><strong>KVITOK Assistant</strong><span><i class="online-dot"></i> онлайн · MCP-инструменты</span></div>
-        <span class="badge badge--muted">MCP</span>
+        <div><strong>KVITOK Assistant</strong><span><i class="online-dot"></i> ${aiEnabled ? `LLM · ${escapeHtml(ai.model)}` : "демо-режим · правила и API"}</span></div>
+        <span class="badge badge--muted">${aiEnabled ? "AI" : "demo"}</span>
       </div>
+      <details class="ai-config">
+        <summary>${icon("settings", 14)} ${aiEnabled ? "Настройки AI" : "Подключить AI-модель"}</summary>
+        <form id="ai-config-form" class="ai-config__form">
+          <div class="field"><label for="ai-url">API URL (OpenAI-совместимый)</label><input class="input" id="ai-url" autocomplete="off" value="${escapeHtml(ai.apiUrl)}" placeholder="https://api.openai.com/v1" /></div>
+          <div class="field"><label for="ai-model">Модель</label><input class="input" id="ai-model" autocomplete="off" value="${escapeHtml(ai.model)}" placeholder="gpt-4o-mini" /></div>
+          <div class="field"><label for="ai-key">API-ключ</label><input class="input" id="ai-key" type="password" autocomplete="off" value="${escapeHtml(ai.apiKey)}" placeholder="sk-..." /></div>
+          <p class="field__hint">OpenAI, OpenRouter, Ollama или другой совместимый endpoint. Ключ хранится только на устройстве. Без API-ключа помощник работает на встроенных правилах.</p>
+          <div class="actions">
+            <button type="submit" class="btn btn--primary btn--sm">Сохранить</button>
+            ${aiEnabled ? `<button type="button" class="btn btn--ghost btn--sm" id="ai-clear">Отключить AI</button>` : ""}
+          </div>
+        </form>
+      </details>
       <div class="chat-messages" id="chat-messages"></div>
       <div class="chat-quick">${QUICK_PROMPTS.map((prompt) => `<button type="button" class="chip" data-prompt="${escapeHtml(prompt)}">${escapeHtml(prompt)}</button>`).join("")}</div>
       <form class="chat-form" id="chat-form">
@@ -932,7 +948,7 @@ async function renderAssistant(navId) {
         <input id="chat-input" autocomplete="off" placeholder="Мінск — Віцебск на завтра" />
         <button type="submit" class="btn btn--primary" aria-label="Отправить">${icon("arrowRight", 18)}</button>
       </form>
-      <p class="chat-disclaimer">Работает на правилах и API проекта; те же tools доступны AI-агентам через MCP-сервер.</p>
+      <p class="chat-disclaimer">${aiEnabled ? "Ответы генерирует подключённая LLM через function calling; данные о рейсах, местах и билетах берутся из API." : "Демо-режим: помощник работает на встроенных правилах и API. Подключите LLM в настройках выше."}</p>
     </div>
   `);
   paintChat();
@@ -947,6 +963,22 @@ async function renderAssistant(navId) {
   document.querySelectorAll("[data-prompt]").forEach((button) => {
     button.addEventListener("click", () => sendChat(button.dataset.prompt));
   });
+  document.getElementById("ai-config-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const cfg = saveAiConfig({
+      apiUrl: document.getElementById("ai-url")?.value ?? "",
+      model: document.getElementById("ai-model")?.value ?? "",
+      apiKey: document.getElementById("ai-key")?.value ?? ""
+    });
+    const enabled = isAiEnabled(cfg);
+    toast(enabled ? "AI-модель подключена" : "Укажите API URL или ключ", enabled ? "success" : "warning");
+    renderAssistant(navId);
+  });
+  document.getElementById("ai-clear")?.addEventListener("click", () => {
+    clearAiConfig();
+    toast("AI отключён — работает встроенный помощник");
+    renderAssistant(navId);
+  });
 }
 
 function paintChat() {
@@ -957,6 +989,8 @@ function paintChat() {
       ${message.role === "bot" ? `<span class="msg__avatar">${icon("sparkles", 13)}</span>` : ""}
       <div class="msg__bubble">
         <p>${escapeHtml(message.text)}</p>
+        ${message.offline ? `<span class="msg__note">Часть данных из офлайн-кэша.</span>` : ""}
+        ${message.note ? `<span class="msg__note">${escapeHtml(message.note)}</span>` : ""}
         ${message.trips?.length ? `<div>${message.trips.map((trip) => tripCard(trip, { compact: true })).join("")}</div>` : ""}
         ${message.link ? `<a class="btn btn--sm btn--dark" href="${message.link.href}">${escapeHtml(message.link.label)} ${icon("arrowRight", 13)}</a>` : ""}
       </div>
@@ -967,15 +1001,7 @@ function paintChat() {
   box.scrollTop = box.scrollHeight;
 }
 
-async function sendChat(rawText) {
-  const text = String(rawText || "").trim();
-  if (!text || state.chatBusy) return;
-  state.messages.push({ id: Date.now(), role: "user", text });
-  state.chatBusy = true;
-  writeStorage(KEYS.chat, state.messages.slice(-40));
-  paintChat();
-
-  const parsed = parseAssistantMessage(text);
+async function answerWithRules(parsed) {
   let reply = { text: "" };
   try {
     if (parsed.intent === "greeting") {
@@ -1007,7 +1033,8 @@ async function sendChat(rawText) {
       if (!state.auth) {
         reply = { text: "Для расчёта возврата войдите в аккаунт.", link: { href: "#/login?next=%2Ftickets", label: "Войти" } };
       } else {
-        const localTicket = (state.tickets ?? []).find((ticket) => String(ticket.id) === String(parsed.ticketId));
+        const localTicket = (state.tickets ?? []).find((ticket) => String(ticket.id) === String(parsed.ticketId))
+          ?? getLocalTickets().find((ticket) => String(ticket.id) === String(parsed.ticketId));
         const quote = localTicket && isLocalTicket(localTicket)
           ? localRefundQuote(localTicket)
           : await api.getRefundQuote(parsed.ticketId, state.auth.token);
@@ -1029,7 +1056,52 @@ async function sendChat(rawText) {
       reply.text = "Не понял запрос. Напишите направление и дату — например, «Мінск — Віцебск завтра».";
     }
   } catch (error) {
-    reply.text = `Не получилось: ${error.message}. Попробуйте ещё раз.`;
+    reply = { text: `Не получилось: ${error.message}. Попробуйте ещё раз.` };
+  }
+  return reply;
+}
+
+async function sendChat(rawText) {
+  const text = String(rawText || "").trim();
+  if (!text || state.chatBusy) return;
+  const history = state.messages
+    .filter((message) => (message.role === "user" || message.role === "bot") && message.text)
+    .slice(-8)
+    .map((message) => ({ role: message.role === "user" ? "user" : "assistant", content: message.text }));
+  state.messages.push({ id: Date.now(), role: "user", text });
+  state.chatBusy = true;
+  writeStorage(KEYS.chat, state.messages.slice(-40));
+  paintChat();
+
+  const parsed = parseAssistantMessage(text);
+  const ai = getAiConfig();
+  let reply;
+  if (isAiEnabled(ai)) {
+    try {
+      const result = await runAiAssistant({
+        text,
+        history,
+        token: state.auth?.token ?? null,
+        isAuthenticated: Boolean(state.auth),
+        user: state.auth?.user ?? null,
+        config: ai
+      });
+      const calls = result.toolCalls ?? [];
+      const link = calls.includes("get_my_tickets") || calls.includes("get_refund_quote")
+        ? { href: "#/tickets", label: "Открыть билеты" }
+        : undefined;
+      reply = {
+        text: result.text,
+        trips: result.trips?.length ? result.trips : undefined,
+        offline: result.offline || undefined,
+        link
+      };
+    } catch (error) {
+      reply = await answerWithRules(parsed);
+      reply.note = `AI-модель недоступна (${error.message}). Ответил встроенный помощник.`;
+    }
+  } else {
+    reply = await answerWithRules(parsed);
   }
 
   state.chatBusy = false;
@@ -1172,7 +1244,9 @@ function init() {
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker.register("./sw.js")
+        .then((registration) => registration.update?.())
+        .catch(() => {});
     });
   }
 
