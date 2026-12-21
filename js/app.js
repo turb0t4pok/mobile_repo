@@ -1,6 +1,10 @@
 import * as api from "./api.js";
 import { loadSeats, loadTickets, loadTrips, findTrip } from "./data.js";
 import {
+  createLocalSession, createLocalTicket, isFallbackError, isLocalTicket, isLocalToken, isNetworkError,
+  localRefundQuote, mergeLocalTickets, refundLocalTicket
+} from "./local.js";
+import {
   KEYS, addDaysKey, cacheGet, cacheSet, dateKey, escapeHtml, formatDate, formatDateShort,
   formatDuration, formatPrice, formatTime, initials, isPast, plural, readStorage, statusLabel,
   statusTone, todayKey, validateAuth, validateSearch, writeStorage
@@ -526,26 +530,51 @@ async function renderCheckout(navId) {
     button.textContent = "Обрабатываем…";
     alerts.innerHTML = statusBanner("info", "Создаём заказ", "Закрепляем место и проводим оплату…");
 
-    try {
-      if (!state.pendingOrder) {
-        state.pendingOrder = await api.createOrder({ userId: user.id, tripId: trip.id, seatId: seat.id }, state.auth.token);
-      }
-      await api.payOrder(state.pendingOrder.id, method, state.auth.token);
-      let tickets = [];
-      try {
-        tickets = await api.getTickets(state.auth.token);
-        cacheSet("tickets", tickets);
-      } catch {
-        /* ticket page will retry */
-      }
-      const found = tickets.find((ticket) => ticket.orderId === state.pendingOrder.id);
-      const ticketId = found?.id ?? state.pendingOrder.ticket_id;
+    const finishLocal = (ticket) => {
+      const tickets = mergeLocalTickets(cacheGet("tickets")?.data ?? []);
+      cacheSet("tickets", tickets);
+      state.tickets = tickets;
       state.pendingOrder = null;
       state.booking = null;
       writeStorage(KEYS.booking, null);
-      state.tickets = tickets;
       toast("Оплата прошла. Билет сохранён", "success");
-      go(ticketId ? `/tickets/${ticketId}?new=1` : "/tickets");
+      go(`/tickets/${ticket.id}?new=1`);
+    };
+
+    try {
+      if (isLocalToken(state.auth.token)) {
+        const ticket = createLocalTicket({ trip, seat, method, user, passenger: { name, phone } });
+        finishLocal(ticket);
+        return;
+      }
+      try {
+        if (!state.pendingOrder) {
+          state.pendingOrder = await api.createOrder({ userId: user.id, tripId: trip.id, seatId: seat.id }, state.auth.token);
+        }
+        await api.payOrder(state.pendingOrder.id, method, state.auth.token);
+        let tickets = [];
+        try {
+          tickets = await api.getTickets(state.auth.token);
+          cacheSet("tickets", mergeLocalTickets(tickets));
+        } catch {
+          /* ticket page will retry */
+        }
+        const found = tickets.find((ticket) => ticket.orderId === state.pendingOrder.id);
+        const ticketId = found?.id ?? state.pendingOrder.ticket_id;
+        state.pendingOrder = null;
+        state.booking = null;
+        writeStorage(KEYS.booking, null);
+        const merged = mergeLocalTickets(tickets);
+        cacheSet("tickets", merged);
+        state.tickets = merged;
+        toast("Оплата прошла. Билет сохранён", "success");
+        go(ticketId ? `/tickets/${ticketId}?new=1` : "/tickets");
+        return;
+      } catch (error) {
+        if (!isFallbackError(error)) throw error;
+        const ticket = createLocalTicket({ trip, seat, method, user, passenger: { name, phone } });
+        finishLocal(ticket);
+      }
     } catch (error) {
       if (error.status === 409) alerts.innerHTML = statusBanner("danger", "Место уже заняли", "Вернитесь и выберите другое место.");
       else if (error.status === 401) alerts.innerHTML = statusBanner("danger", "Сессия истекла", "Войдите снова, чтобы завершить оплату.");
@@ -650,7 +679,7 @@ async function renderTicket(navId, ticketId) {
     setScreen(emptyState("ticket", "Билет не найден", "Возможно, он был возвращён или ссылка устарела.", '<a class="btn btn--primary" href="#/tickets">Все билеты</a>'));
     return;
   }
-  const trip = findTrip(state.catalog ?? [], ticket.tripId);
+  const trip = findTrip(state.catalog ?? [], ticket.tripId) ?? ticket.trip ?? null;
   const active = ["active", "valid"].includes(String(ticket.status).toLowerCase());
   const isNew = state.route.params.get("new") === "1";
   const tone = statusTone(ticket.status);
@@ -739,7 +768,8 @@ function openRefundSheet(ticket, trip) {
     if (event.target.classList.contains("sheet-backdrop")) close();
   });
 
-  api.getRefundQuote(ticket.id, state.auth.token)
+  Promise.resolve()
+    .then(() => (isLocalTicket(ticket) ? localRefundQuote(ticket) : api.getRefundQuote(ticket.id, state.auth.token)))
     .then((quote) => {
       const body = document.getElementById("refund-body");
       if (!body) return;
@@ -760,7 +790,8 @@ function openRefundSheet(ticket, trip) {
         event.currentTarget.disabled = true;
         event.currentTarget.textContent = "Оформляем…";
         try {
-          await api.refundTicket(ticket.id, state.auth.token);
+          if (isLocalTicket(ticket)) refundLocalTicket(ticket.id);
+          else await api.refundTicket(ticket.id, state.auth.token);
           state.tickets = state.tickets.map((item) => item.id === ticket.id ? { ...item, status: "refunded" } : item);
           cacheSet("tickets", state.tickets);
           close();
@@ -847,16 +878,23 @@ function renderLogin(navId) {
       submit.textContent = "Подождите…";
       const alert = document.getElementById("auth-alert");
       try {
-        if (mode === "login") {
-          const response = await api.login(values.email.trim());
-          saveAuth(response);
-          toast("Добро пожаловать!", "success");
-        } else {
-          await api.register({ name: values.name.trim(), email: values.email.trim(), phone: null, role: "passenger" });
-          const response = await api.login(values.email.trim());
-          saveAuth(response);
-          toast("Аккаунт создан", "success");
+        let response;
+        try {
+          if (mode === "login") {
+            response = await api.login(values.email.trim());
+          } else {
+            await api.register({ name: values.name.trim(), email: values.email.trim(), phone: null, role: "passenger" });
+            response = await api.login(values.email.trim());
+          }
+        } catch (error) {
+          if (!isNetworkError(error)) throw error;
+          response = createLocalSession({
+            email: values.email.trim(),
+            name: mode === "register" ? values.name.trim() : undefined
+          });
         }
+        saveAuth(response);
+        toast(mode === "login" ? "Добро пожаловать!" : "Аккаунт создан", "success");
         go(next.startsWith("/") ? next : "/tickets");
       } catch (error) {
         if (error.status === 404 && mode === "login") {
@@ -969,7 +1007,10 @@ async function sendChat(rawText) {
       if (!state.auth) {
         reply = { text: "Для расчёта возврата войдите в аккаунт.", link: { href: "#/login?next=%2Ftickets", label: "Войти" } };
       } else {
-        const quote = await api.getRefundQuote(parsed.ticketId, state.auth.token);
+        const localTicket = (state.tickets ?? []).find((ticket) => String(ticket.id) === String(parsed.ticketId));
+        const quote = localTicket && isLocalTicket(localTicket)
+          ? localRefundQuote(localTicket)
+          : await api.getRefundQuote(parsed.ticketId, state.auth.token);
         reply = { text: `По билету #${parsed.ticketId} вернут ${quote.refund_percent}% — ${formatPrice(quote.refund_amount)}, удержание ${formatPrice(quote.commission)}.`, link: { href: `#/tickets/${parsed.ticketId}`, label: "Открыть билет" } };
       }
     } else if (parsed.intent === "search") {
