@@ -32,7 +32,15 @@ python -m http.server 5174
 - Нижняя фиксированная навигация и safe-area-inset.
 - Тач-цели ≥ 44×44, активные состояния, отсутствие горизонтального скролла с 320 px.
 - Схема салона 2+2 с `aria-pressed` и недоступными местами.
-- Билет и QR сохраняются в `localStorage` и service worker.
+- Билет и QR сохраняются в `localStorage` и service worker. Если сервер недоступен
+  или демо-рейс отсутствует в API, демо-оплата сохраняет локальный билет
+  (`kvitok.mobile.localTickets`), а вход создаёт локальную демо-сессию (`local-…`).
+- AI-помощник подключается к OpenAI-совместимой LLM (function calling по рейсам,
+  местам, билетам и возврату); URL, модель и ключ задаются в чате выше и хранятся
+  только на устройстве (`kvitok.mobile.aiConfig`). Без ключа или при ошибке LLM
+  отвечает встроенный движок на правилах.
+- Service worker версионирует кэш, отдаёт статику network-first с офлайн-фолбэком
+  и обновляет старые открытые вкладки при выходе новой версии.
 - Тёмная тема, `prefers-reduced-motion`, автономная работа.
 - QR генерируется локально (`vendor/qrcode.min.js`), без внешнего сервиса.
 
@@ -40,7 +48,7 @@ python -m http.server 5174
 
 ```bash
 npm run lint   # node --check + node --test
-npm test       # 8 тестов
+npm test       # 10 тестов
 ```
 
 Lighthouse mobile: Performance 92, Accessibility 100, Best Practices 100, SEO 100.
@@ -54,7 +62,9 @@ js/api.js        REST-клиент
 js/data.js       загрузка + кэш + fallback
 js/utils.js      форматирование, валидация, storage
 js/views.js      HTML-шаблоны и SVG-иконки
-js/assistant.js  разбор запросов AI-помощника
+js/assistant.js  разбор запросов AI-помощника (правила)
+js/ai.js         LLM-режим помощника: настройки, tools, function calling
+js/local.js      локальные демо-билеты и офлайн-сессия
 styles/          tokens/base/components/screens
 vendor/          qrcode.min.js
 sw.js            service worker
